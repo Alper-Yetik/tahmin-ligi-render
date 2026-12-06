@@ -246,6 +246,28 @@ crontab -l                              # zamanlanmış işler
 | Skor girilmiyor | `~/tahmin-ligi/log.txt`'ye bak. Gerekirse Yönetim sekmesinden elle gir. |
 | Yeni maç gelmiyor | `fixtures.log`'a bak. ESPN'in veri biçimi değişmiş olabilir. |
 | Supabase yanıt vermiyor | Ücretsiz projeler 1 hafta kullanılmazsa duraklatılır, panelden tek tıkla açılır. |
+| Üye "tahminim silinmiş / görünmüyor" diyor | Aşağıdaki "Tahminim kayboldu denirse nasıl bakılır" bölümüne bak. Çoğu zaman tahmin kapanıştan sonra denendiği için hiç kaydedilmemiştir. |
+
+### Tahminim kayboldu denirse nasıl bakılır
+
+Bir tahmin satırını silen hiçbir üye işlemi yoktur (üye silemez, Yönetim sekmesinde de tahmin silme yok). Satır ancak **maç silinirse** (o maçın tüm tahminleri gider) ya da **oyuncu silinirse** (oyuncunun tüm tahminleri gider) kaybolur. "Silinmiş" denen çoğu durumda tahmin aslında hiç kaydedilmemiştir, en sık nedeni tahmin kapanışının (maçtan 5 saat önce) geçmiş olmasıdır. Sırayla bak:
+
+1. **Veritabanında var mı?** Supabase > SQL Editor:
+
+```sql
+select p.nick, pr.match_id, pr.h||'-'||pr.a as skor, pr.edited,
+       to_char(pr.created_at at time zone 'Europe/Istanbul','DD.MM HH24:MI:SS') as girildi_tsi
+from predictions pr join players p on p.id = pr.player_id
+where pr.match_id = 'MAÇ_KİMLİĞİ' or p.nick = 'ÜYE_ADI'
+order by pr.created_at desc;
+```
+
+   `select n_tup_ins, n_tup_upd, n_tup_del from pg_stat_user_tables where relname = 'predictions';` tablonun toplam eklenen/güncellenen/silinen satır sayısını verir (hangi satırların silindiğini göstermez). Tablo tarayıcıdan doğrudan okunamaz, herkese açık görünüm `predictions_public`'tir (skorlar kapanışa kadar boş gelir).
+2. **Kaydetme çağrısı yapılmış mı?** Supabase > **Logs > API Gateway**: üstteki tarih aralığını olayın saatine ayarla (saatler yerel saattir, TSİ) ve arama kutusuna `submit_prediction` yaz (tahmin değiştirme için `change_prediction`). "Tahmini kilitle"ye her basış bir `POST /rest/v1/rpc/submit_prediction` satırıdır (öncesinde bir `OPTIONS`). Çağrı reddedilse de (örneğin kapanış geçtiyse) satır görünür, çünkü sunucu bu durumda da HTTP 200 döner. Sonucu (kabul/ret) günlük göstermez, onu 1. adımdaki `created_at` ile karşılaştırarak anlarsın: her POST'a bir satır karşılık geliyorsa hepsi kaydedilmiştir, POST fazlaysa reddedilmiştir, ilgili maç için hiç POST yoksa düğmeye basılmamıştır ya da istek sunucuya hiç ulaşmamıştır (bağlantı kopması gibi).
+3. **Günlükler yalnızca son yaklaşık 24 saat saklanır** (ücretsiz paket), bu yüzden şikâyet gelince hemen bak. Daha eskisi için elde sadece 1. adım vardır.
+4. **Üyenin başka bir maça girmiş olması** sık görülen karışıklıktır: 1. adımda üyenin son kayıtlarının saatine ve maçına bak (kapanıştan hemen sonra bir sonraki maça girilmiş olabilir).
+
+Örnek (6 Aralık 2026, Beşiktaş - Samsunspor, kapanış 11:00): bir üye 3-1 girdiğini söyledi. Veritabanında o maça kaydı yoktu, 24 saatlik günlükte o üyenin tek kaydetme çağrısı 11:05:00'daydı ve bir sonraki maça (AEK Atina - Galatasaray, 3-1) satır oluşmuştu. Kapanıştan sonra gelen tahmin reddedilir ve satır oluşmaz.
 
 ## Bilinen sınırlar
 
