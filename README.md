@@ -73,7 +73,7 @@ Tarayıcı (index.html)  ──►  Supabase (Postgres + REST)  ◄──  Raspb
 ### 1. Supabase
 
 1. supabase.com'da proje oluştur.
-2. SQL Editor'de sırayla çalıştır: `schema.sql`, `seed.sql`, `bot.sql`, `telegram.sql`, `live.sql`, `extra.sql`, `events.sql`, `standings.sql`, `chat.sql`, **`chat_images.sql`** (sohbete fotoğraf ekleme), sonra **`members.sql`** (eski şifresiz giriş fonksiyonlarını siler ve üyelik sistemini kurar), sonra **`telegram_link.sql`** (Telegram bağlantısını üyelik oturumuna bağlar), sonra **`chat_reactions.sql`** ve **`chat_reactions_any.sql`** (sohbet tepkileri, ikincisi her emojiye izin verir; sohbet fotoğrafları için `chat_images.sql` de çalıştırılmış olmalı), en son **`chat_reply.sql`** (mesaja yanıt verme; siteyi yayınlamadan **önce** çalıştır) **`chat_typing.sql`** ("yazıyor…" göstergesi) ve **`chat_reads.sql`** (okundu bilgisi) **`chat_edit.sql`** (mesaj silme/düzenleme) **`pred_social.sql`** (tahminlere tepki, tahmini sohbette alıntılama) **`chat_gif.sql`** (GIF dosyası gönderme) ve **`chat_giphy.sql`** (GIF arama); bunlar da siteyi yayınlamadan önce çalıştırılır.
+2. SQL Editor'de sırayla çalıştır: `schema.sql`, `seed.sql`, `bot.sql`, `telegram.sql`, `live.sql`, `extra.sql`, `events.sql`, `standings.sql`, `chat.sql`, **`chat_images.sql`** (sohbete fotoğraf ekleme), sonra **`members.sql`** (eski şifresiz giriş fonksiyonlarını siler ve üyelik sistemini kurar), sonra **`telegram_link.sql`** (Telegram bağlantısını üyelik oturumuna bağlar), sonra **`chat_reactions.sql`** ve **`chat_reactions_any.sql`** (sohbet tepkileri, ikincisi her emojiye izin verir; sohbet fotoğrafları için `chat_images.sql` de çalıştırılmış olmalı), sonra sohbet ve tahmin eklentileri (her biri siteyi yayınlamadan **önce**): **`chat_reply.sql`** (mesaja yanıt), **`chat_typing.sql`** ("yazıyor…"), **`chat_reads.sql`** (okundu bilgisi), **`chat_edit.sql`** (mesaj silme/düzenleme), **`pred_social.sql`** (tahminlere tepki, sohbette tahmin alıntısı), **`chat_gif.sql`** (GIF dosyası), **`chat_giphy.sql`** (GIF arama), **`pred_edit.sql`** (tahmini bir kez değiştirme), **`pred_hidden.sql`** (tahminler kapanışa kadar gizli; 3. bölümü siteyi yayınladıktan **sonra**) ve **`pred_audit.sql`** (tahmin denetim kaydı, siteye dokunmaz; bkz. "Tahminim kayboldu denirse nasıl bakılır"). Bildirimler (`push.sql`, `reveal_push.sql`) ve takım logoları (`logos.sql`) için ilgili bölümlere bak.
 3. Yönetici şifresini belirle (`BURAYA_SIFRE` yerine kendi şifren):
 
 ```sql
@@ -251,6 +251,21 @@ crontab -l                              # zamanlanmış işler
 ### Tahminim kayboldu denirse nasıl bakılır
 
 Bir tahmin satırını silen hiçbir üye işlemi yoktur (üye silemez, Yönetim sekmesinde de tahmin silme yok). Satır ancak **maç silinirse** (o maçın tüm tahminleri gider) ya da **oyuncu silinirse** (oyuncunun tüm tahminleri gider) kaybolur. "Silinmiş" denen çoğu durumda tahmin aslında hiç kaydedilmemiştir, en sık nedeni tahmin kapanışının (maçtan 5 saat önce) geçmiş olmasıdır. Sırayla bak:
+
+**Önce denetim kaydına bak (6 Aralık 2026'dan beri, kalıcı).** `pred_audit.sql` her tahmin eklemesini, değiştirmesini ve silinmesini `prediction_audit` tablosuna, reddedilen her kaydetme/değiştirme denemesini (süre doldu, oturum yok, zaten girdin…) `prediction_attempts` tablosuna yazar. İkisi de tarayıcıdan okunamaz, sadece SQL Editor'den bakılır:
+
+```sql
+-- Bir maçın ya da üyenin tahmin geçmişi (TSİ)
+select to_char(at at time zone 'Europe/Istanbul','DD.MM HH24:MI:SS') as saat, action, nick, match_id,
+       old_h||'-'||old_a as eski, new_h||'-'||new_a as yeni, coalesce(api_path, 'panel/SQL') as kaynak
+from prediction_audit where match_id = 'MAÇ_KİMLİĞİ' or nick = 'ÜYE_ADI' order by at;
+
+-- Reddedilen denemeler
+select to_char(at at time zone 'Europe/Istanbul','DD.MM HH24:MI:SS') as saat, fn, nick, match_id, h||'-'||a as skor, error
+from prediction_attempts where match_id = 'MAÇ_KİMLİĞİ' or nick = 'ÜYE_ADI' order by at;
+```
+
+Nasıl okunur: `insert` satırı varsa tahmin kaydedilmiştir. `delete` satırı varsa silinmiştir: kaynak `/rpc/admin_delete_match` ise maç silindiği için, `panel/SQL` ise Supabase panelinden elle. `prediction_attempts`'te `closed` varsa üye kapanıştan sonra denemiştir. İki tabloda da hiçbir şey yoksa üye o maç için kaydet düğmesine hiç basmamıştır (ya da istek sunucuya hiç ulaşmamıştır). Nasıl çalışır: `predictions` tablosundaki bir tetikleyici her satır değişikliğini yazar; `submit_prediction` ve `change_prediction` asıl gövdeleri `*_core` adıyla saklanıp önlerine yalnızca reddedilen sonuçları kaydeden ince bir fonksiyon konmuştur (davranış ve dönüş değeri aynı). Denetim kaydından önceki olaylar için aşağıdaki adımları kullan:
 
 1. **Veritabanında var mı?** Supabase > SQL Editor:
 
