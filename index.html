@@ -229,16 +229,19 @@ table.act .l{text-align:left}
 table.act .dev{font-size:.72rem;color:var(--muted)}
 .act-on{color:var(--win);font-weight:600;white-space:nowrap}
 .act-bg{color:var(--gold);font-weight:600;white-space:nowrap}
+.ta{color:var(--win);font-weight:600}
+.to{color:var(--muted);font-size:.85em}
 /* Telefonda tablo yerine oyuncu başına kart: ad + durum üstte, süreler altta etiketli. */
 @media (max-width:520px){
   table.act thead{display:none}
-  table.act tr{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0}
-  table.act td{border:0;padding:2px 4px}
-  table.act td.l{flex:1 1 auto;min-width:0}
-  table.act td.l+td.l{flex:0 1 auto;max-width:62%;text-align:right}
-  table.act td.l+td.l .state{display:inline;font-size:.78rem}
-  table.act td.n{flex:1 1 0;text-align:left;font-size:.8rem;white-space:nowrap}
-  table.act td.n::before{content:attr(data-l) " ";color:var(--muted);font-size:.72rem}
+  table.act,table.act tbody{display:block;width:100%}
+  table.act tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px;border-bottom:1px solid var(--line);padding:9px 0}
+  table.act td{border:0;padding:0 2px;white-space:normal}
+  table.act td.l{grid-column:1/2;min-width:0;overflow-wrap:anywhere}
+  table.act td.l+td.l{grid-column:2/4;text-align:right}
+  table.act td.l+td.l .state{font-size:.78rem}
+  table.act td.n{text-align:left;font-size:.74rem;min-width:0;overflow-wrap:anywhere}
+  table.act td.n::before{content:attr(data-l);display:block;color:var(--muted);font-size:.68rem}
 }
 .prow:first-of-type{border-top:0}
 .prow .grow{flex:1}
@@ -1013,36 +1016,61 @@ td.total{font-size:1.3rem;font-weight:600}
     var r=await adminCall("admin_activity",{});
     if(r&&r.ok){adminAct=r;if(tab==="admin")render()}
   }
-  function durTxt(s){s=Math.max(0,+s||0);if(!s)return "–";if(s<60)return "<1 dk";var m=Math.round(s/60),h=Math.floor(m/60);return h?h+" sa"+(m%60?" "+(m%60)+" dk":""):m+" dk"}
+  function durTxt(s){s=Math.max(0,Math.round(+s||0));if(!s)return "–";var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+" sa ":"")+(h||m?m+" dk ":"")+x+" sn"}
+  function durPair(a,o){return '<div class="ta">'+durTxt(a)+'</div><div class="to">'+durTxt(o)+'</div>'}
   function agoTxt(ms,now){var m=Math.max(0,Math.round((now-ms)/60000));return m<1?"az önce":m<60?m+" dk önce":m<1440?Math.floor(m/60)+" sa önce":Math.floor(m/1440)+" gün önce"}
   function activityPanel(){
-    var h='<div class="panel"><h2 style="font-size:1.4rem">Aktivite</h2><span class="state">Sitenin ekranda önde açık olduğu süre sayılır. Kayıt 16 Aralık 2026\'dan beri tutuluyor; liste 30 saniyede bir yenilenir.</span>';
+    var h='<div class="panel"><h2 style="font-size:1.4rem">Aktivite</h2><span class="state"><span class="ta">Yeşil: aktif süre</span> (sayfa önde, pencere seçili, son 2 dakikada dokunma/kaydırma var) · <span class="to">Gri: açık kalan süre</span> (arka plandaki sekme dahil). Saniye hassasiyetinde; liste 30 saniyede bir yenilenir.</span>';
     if(!adminAct)return h+'<span class="state">Yükleniyor…</span></div>';
     var now=Date.parse(adminAct.now)||Date.now();
     h+='<div class="tablebox"><table class="act"><thead><tr><th class="l">Oyuncu</th><th class="l">Durum</th><th>Bugün</th><th>7 gün</th><th>Toplam</th></tr></thead><tbody>';
     adminAct.players.forEach(function(p){
       var lp=p.last_ping?Date.parse(p.last_ping):0, age=now-lp, st;
-      if(lp&&p.visible&&age<150000)st='<span class="act-on">● Aktif</span>'+(p.session_start?'<div class="dev">'+durTxt(Math.round((now-Date.parse(p.session_start))/1000))+' süredir</div>':'');
-      else if(lp&&!p.visible&&age<240000)st='<span class="act-bg">● Açık, arka planda</span>';
+      var pst=p.state||(p.visible?"active":"hidden"), since=p.session_start?'<div class="dev">'+durTxt(Math.round((now-Date.parse(p.session_start))/1000))+' süredir açık</div>':'';
+      if(lp&&pst==="active"&&age<75000)st='<span class="act-on">● Aktif</span>'+since;
+      else if(lp&&pst==="idle"&&age<75000)st='<span class="act-bg">● Ekranda açık, boşta</span>'+since;
+      else if(lp&&pst==="hidden"&&age<150000)st='<span class="act-bg">● Arka planda açık</span>'+since;
       else st='<span class="state">'+(lp?'Son görülme '+agoTxt(lp,now):'Kayıt yok')+'</span>';
-      h+='<tr><td class="l"><b>'+esc(p.nick)+'</b>'+(p.device?'<div class="dev">'+esc(p.device)+'</div>':'')+'</td><td class="l">'+st+'</td><td class="n" data-l="Bugün">'+durTxt(p.today)+'</td><td class="n" data-l="7 gün">'+durTxt(p.week)+'</td><td class="n" data-l="Toplam">'+durTxt(p.total)+'</td></tr>';
+      h+='<tr><td class="l"><b>'+esc(p.nick)+'</b>'+(p.device?'<div class="dev">'+esc(p.device)+'</div>':'')+'</td><td class="l">'+st+'</td><td class="n" data-l="Bugün">'+durPair(p.today,p.today_open)+'</td><td class="n" data-l="7 gün">'+durPair(p.week,p.week_open)+'</td><td class="n" data-l="Toplam">'+durPair(p.total,p.total_open)+'</td></tr>';
     });
     return h+'</tbody></table></div></div>';
   }
   setInterval(function(){if(tab==="admin"&&isAdmin()&&!document.hidden)loadActivity()},30000);
 
-  /* Giriş yapmış oyuncu dakikada bir "buradayım" der: sayfa önde mi arka planda mı (yönetici aktivite tablosu için). */
-  var pingAt=0;
+  /* Aktivite ölçümü, saniye hassasiyetinde (activity2.sql). Açık kalan süre: sayfa açık ve çalışıyorken her zaman.
+     Aktif süre: sayfa önde, pencere seçili ve son 2 dakikada dokunma/kaydırma/klavye/fare varken. Biriken süre her durum
+     değişikliğinde ve en geç 30 sn'de bir gönderilir. */
+  var IDLE_MS=120000, lastInput=Date.now(), lastTick=performance.now(), accA=0, accO=0, pingAt=0;
+  function actState(){return document.hidden?"hidden":(document.hasFocus()&&Date.now()-lastInput<IDLE_MS?"active":"idle")}
+  var curState=actState();
   function deviceTag(){return (window.matchMedia&&matchMedia("(pointer:coarse)").matches?"telefon":"bilgisayar")+(isStandalone()?" · uygulama":"")}
-  function activityPing(force){
-    if(!auth||!BASE||!KEY)return;
-    if(!force&&Date.now()-pingAt<50000)return;
-    pingAt=Date.now();
-    var h={apikey:KEY,"Content-Type":"application/json"};if(KEY.indexOf("eyJ")===0)h.Authorization="Bearer "+KEY;
-    try{fetch(BASE+"/rest/v1/rpc/activity_ping",{method:"POST",keepalive:true,headers:h,body:JSON.stringify({p_token:auth.token,p_visible:!document.hidden,p_device:deviceTag()})}).catch(function(){})}catch(e){}
+  function tickAct(){
+    var n=performance.now(),dt=(n-lastTick)/1000;lastTick=n;
+    /* 130 sn'den uzun boşluk: sayfa dondurulmuş ya da cihaz uykuda (telefonda arka plan), sayılmaz. */
+    if(dt>0&&dt<=130){accO+=dt;if(curState==="active")accA+=dt}
+    var st=actState(),changed=st!==curState;curState=st;return changed;
   }
-  setInterval(function(){activityPing(false)},60000);
+  function activityPing(force){
+    var changed=tickAct();
+    if(!auth||!BASE||!KEY){accA=accO=0;return}
+    if(!force&&!changed&&Date.now()-pingAt<30000)return;
+    pingAt=Date.now();
+    var a=Math.floor(accA),o=Math.floor(accO);accA-=a;accO-=o;
+    var h={apikey:KEY,"Content-Type":"application/json"};if(KEY.indexOf("eyJ")===0)h.Authorization="Bearer "+KEY;
+    var back=function(){accA+=a;accO+=o};
+    try{
+      fetch(BASE+"/rest/v1/rpc/activity_ping2",{method:"POST",keepalive:true,headers:h,
+        body:JSON.stringify({p_token:auth.token,p_state:curState,p_active:a,p_open:o,p_device:deviceTag()})})
+        .then(function(r){if(!r.ok)back()}).catch(back);
+    }catch(e){back()}
+  }
+  /* Etkileşim: boştaysa önce geçen süreyi "boşta" olarak kapat, sonra aktife geçişi hemen bildir. */
+  function onInput(){var stale=curState!=="active"||Date.now()-lastInput>=IDLE_MS;if(stale)tickAct();lastInput=Date.now();if(stale)activityPing(false)}
+  ["pointerdown","keydown","wheel","touchstart","mousemove","scroll"].forEach(function(ev){window.addEventListener(ev,onInput,{passive:true,capture:true})});
+  setInterval(function(){activityPing(false)},5000);
   document.addEventListener("visibilitychange",function(){activityPing(true)});
+  window.addEventListener("focus",function(){activityPing(true)});
+  window.addEventListener("blur",function(){activityPing(true)});
   window.addEventListener("pagehide",function(){activityPing(true)});
   async function resetPlayer(id){
     var p=(adminPlayers||[]).find(function(x){return x.id===id});
