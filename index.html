@@ -221,6 +221,25 @@ label input:focus,label select:focus{border-color:var(--accent);outline:none;box
 .codebox{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:var(--gold-bg);border:1.5px dashed var(--gold);border-radius:16px;padding:14px 16px}
 .code{font-family:var(--display);font-size:2.1rem;font-weight:500;letter-spacing:.14em;color:var(--gold);user-select:all}
 .prow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid var(--line)}
+/* Yönetici aktivite tablosu */
+table.act{width:100%;border-collapse:collapse;font-size:.88rem}
+table.act th{font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 6px;text-align:right;border-bottom:1px solid var(--line)}
+table.act td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}
+table.act .l{text-align:left}
+table.act .dev{font-size:.72rem;color:var(--muted)}
+.act-on{color:var(--win);font-weight:600;white-space:nowrap}
+.act-bg{color:var(--gold);font-weight:600;white-space:nowrap}
+/* Telefonda tablo yerine oyuncu başına kart: ad + durum üstte, süreler altta etiketli. */
+@media (max-width:520px){
+  table.act thead{display:none}
+  table.act tr{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0}
+  table.act td{border:0;padding:2px 4px}
+  table.act td.l{flex:1 1 auto;min-width:0}
+  table.act td.l+td.l{flex:0 1 auto;max-width:62%;text-align:right}
+  table.act td.l+td.l .state{display:inline;font-size:.78rem}
+  table.act td.n{flex:1 1 0;text-align:left;font-size:.8rem;white-space:nowrap}
+  table.act td.n::before{content:attr(data-l) " ";color:var(--muted);font-size:.72rem}
+}
 .prow:first-of-type{border-top:0}
 .prow .grow{flex:1}
 .chipst{font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);color:var(--muted)}
@@ -986,6 +1005,44 @@ td.total{font-size:1.3rem;font-weight:600}
     var r=await adminCall("admin_list_players",{});
     if(r&&r.ok){adminPlayers=r.players;if(tab==="admin")render()}
   }
+  /* Yönetici: oyuncu aktivitesi (activity.sql). Önde geçen süre ve şu anki durum. */
+  var adminAct=null;
+  async function loadActivity(){
+    if(!isAdmin())return;
+    var r=await adminCall("admin_activity",{});
+    if(r&&r.ok){adminAct=r;if(tab==="admin")render()}
+  }
+  function durTxt(s){s=Math.max(0,+s||0);if(!s)return "–";if(s<60)return "<1 dk";var m=Math.round(s/60),h=Math.floor(m/60);return h?h+" sa"+(m%60?" "+(m%60)+" dk":""):m+" dk"}
+  function agoTxt(ms,now){var m=Math.max(0,Math.round((now-ms)/60000));return m<1?"az önce":m<60?m+" dk önce":m<1440?Math.floor(m/60)+" sa önce":Math.floor(m/1440)+" gün önce"}
+  function activityPanel(){
+    var h='<div class="panel"><h2 style="font-size:1.4rem">Aktivite</h2><span class="state">Sitenin ekranda önde açık olduğu süre sayılır. Kayıt 16 Aralık 2026\'dan beri tutuluyor; liste 30 saniyede bir yenilenir.</span>';
+    if(!adminAct)return h+'<span class="state">Yükleniyor…</span></div>';
+    var now=Date.parse(adminAct.now)||Date.now();
+    h+='<div class="tablebox"><table class="act"><thead><tr><th class="l">Oyuncu</th><th class="l">Durum</th><th>Bugün</th><th>7 gün</th><th>Toplam</th></tr></thead><tbody>';
+    adminAct.players.forEach(function(p){
+      var lp=p.last_ping?Date.parse(p.last_ping):0, age=now-lp, st;
+      if(lp&&p.visible&&age<150000)st='<span class="act-on">● Aktif</span>'+(p.session_start?'<div class="dev">'+durTxt(Math.round((now-Date.parse(p.session_start))/1000))+' süredir</div>':'');
+      else if(lp&&!p.visible&&age<240000)st='<span class="act-bg">● Açık, arka planda</span>';
+      else st='<span class="state">'+(lp?'Son görülme '+agoTxt(lp,now):'Kayıt yok')+'</span>';
+      h+='<tr><td class="l"><b>'+esc(p.nick)+'</b>'+(p.device?'<div class="dev">'+esc(p.device)+'</div>':'')+'</td><td class="l">'+st+'</td><td class="n" data-l="Bugün">'+durTxt(p.today)+'</td><td class="n" data-l="7 gün">'+durTxt(p.week)+'</td><td class="n" data-l="Toplam">'+durTxt(p.total)+'</td></tr>';
+    });
+    return h+'</tbody></table></div></div>';
+  }
+  setInterval(function(){if(tab==="admin"&&isAdmin()&&!document.hidden)loadActivity()},30000);
+
+  /* Giriş yapmış oyuncu dakikada bir "buradayım" der: sayfa önde mi arka planda mı (yönetici aktivite tablosu için). */
+  var pingAt=0;
+  function deviceTag(){return (window.matchMedia&&matchMedia("(pointer:coarse)").matches?"telefon":"bilgisayar")+(isStandalone()?" · uygulama":"")}
+  function activityPing(force){
+    if(!auth||!BASE||!KEY)return;
+    if(!force&&Date.now()-pingAt<50000)return;
+    pingAt=Date.now();
+    var h={apikey:KEY,"Content-Type":"application/json"};if(KEY.indexOf("eyJ")===0)h.Authorization="Bearer "+KEY;
+    try{fetch(BASE+"/rest/v1/rpc/activity_ping",{method:"POST",keepalive:true,headers:h,body:JSON.stringify({p_token:auth.token,p_visible:!document.hidden,p_device:deviceTag()})}).catch(function(){})}catch(e){}
+  }
+  setInterval(function(){activityPing(false)},60000);
+  document.addEventListener("visibilitychange",function(){activityPing(true)});
+  window.addEventListener("pagehide",function(){activityPing(true)});
   async function resetPlayer(id){
     var p=(adminPlayers||[]).find(function(x){return x.id===id});
     if(p&&p.claimed&&pendingReset!==id){pendingReset=id;render();setTimeout(function(){if(pendingReset===id){pendingReset=null;render()}},4000);return}
@@ -1001,7 +1058,7 @@ td.total{font-size:1.3rem;font-weight:600}
       '<label for="nm_time">Başlama saati (TSİ)<input id="nm_time" type="datetime-local"></label></div>'+
       '<datalist id="teamlist">'+TEAMS.map(function(t){return '<option value="'+t.name+'">'}).join("")+'</datalist>'+
       '<div class="foot"><span class="state" id="nm_msg"></span><button class="btn" data-action="addMatch">Maçı ekle</button></div></div>';
-    h+=playersPanel();
+    h+=playersPanel()+activityPanel();
     h+='<h2 class="sec">Sonuç gir ve maçları yönet</h2>';
     if(!matches.length)return h+'<div class="empty">Henüz maç yok.</div>';
     return h+'<div class="list">'+matches.slice().sort(function(a,b){return a.kickoff-b.kickoff}).map(function(m){
@@ -1746,7 +1803,7 @@ td.total{font-size:1.3rem;font-weight:600}
     try{
       var r=await rpc(rname,args);
       if(!r.ok)return fail(ERR[r.error]||"İşlem yapılamadı.");
-      auth={id:r.id,nick:r.nick,token:r.token};lsSet("tl_auth",auth);msg.textContent="";pushRefresh();
+      auth={id:r.id,nick:r.nick,token:r.token};lsSet("tl_auth",auth);msg.textContent="";pushRefresh();activityPing(true);
       el("loginPass").value="";el("loginPass2").value="";el("loginCode").value="";
       await load();render();
     }catch(err){return fail("Bağlantı hatası, tekrar dene.")}
@@ -1854,7 +1911,7 @@ td.total{font-size:1.3rem;font-weight:600}
     var pw=el("adminPass").value,msg=el("adminMsg");msg.className="state";msg.textContent="Kontrol ediliyor…";
     try{
       var r=await rpc("admin_check",{p_admin:pw});
-      if(r.ok){adminPass=pw;ssSet("tl_admin",pw);el("adminbox").hidden=true;el("adminPass").value="";msg.textContent="";tab="admin";render();loadAdminPlayers()}
+      if(r.ok){adminPass=pw;ssSet("tl_admin",pw);el("adminbox").hidden=true;el("adminPass").value="";msg.textContent="";tab="admin";render();loadAdminPlayers();loadActivity()}
       else{msg.className="state warn";msg.textContent=ERR.wrong_admin}
     }catch(err){msg.className="state warn";msg.textContent="Bağlantı hatası."}
   }
@@ -1959,7 +2016,7 @@ td.total{font-size:1.3rem;font-weight:600}
 
   document.addEventListener("click",function(e){
     var t=e.target.closest("[data-tab],[data-sub],[data-euro],[data-mode],[data-filter],[data-action]");if(!t)return;
-    if(t.dataset.tab){tab=t.dataset.tab;render();if(tab==="admin")loadAdminPlayers();return}
+    if(t.dataset.tab){tab=t.dataset.tab;render();if(tab==="admin"){loadAdminPlayers();loadActivity()}return}
     if(t.dataset.mode){setMode(t.dataset.mode);return}
     if(t.dataset.euro){euro=t.dataset.euro;render();return}
     if(t.dataset.sub){sub=t.dataset.sub;render();return}
@@ -2074,6 +2131,7 @@ td.total{font-size:1.3rem;font-weight:600}
   setMode("login");
   render();
   pushInit();
+  activityPing(true);
   if(location.hash==="#sohbet"){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}setTimeout(function(){setChatOpen(true)},300)}
   if(BASE&&KEY){
     load();loadChat();
