@@ -44,7 +44,17 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 /* ---------- Yılbaşı teması (15 Aralık - 10 Ocak arası body.xmas) ---------- */
-#snow{position:fixed;inset:0;pointer-events:none;z-index:55}
+/* Kar süsleri (body.snowy): kartların üstünde kar birikintisi, başlık ve sekme harflerinin tepesinde kar. */
+.snowy .panel,.snowy .match,.snowy .xmasnote{position:relative}
+.snowy .panel::before,.snowy .match::before,.snowy .xmasnote::before{content:"";position:absolute;left:12px;right:12px;top:-7px;height:15px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 18' preserveAspectRatio='none'%3E%3Cpath fill='%23ffffff' d='M0 7Q6 1 14 4T30 3T46 5T62 2T78 5T94 3T110 4T120 6V11Q116 12 113 11Q111 17 108 12Q100 10 92 12Q88 13 85 11Q82 16 79 11Q70 13 60 11Q50 12 44 10Q41 15 38 10Q28 12 18 10Q12 9 8 11Q5 14 3 10L0 10Z'/%3E%3C/svg%3E") repeat-x 0 0/120px 15px;filter:drop-shadow(0 1px 1px rgba(15,23,42,.22));pointer-events:none;z-index:1}
+.snowy h1,.snowy .tab{position:relative;isolation:isolate}
+.snowy .tab{line-height:1.2}
+.snowy h1::after,.snowy .tab::after{content:attr(data-snow);position:absolute;inset:0;padding:inherit;color:#fff;pointer-events:none;white-space:inherit;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20' preserveAspectRatio='none'%3E%3Cpath d='M0 0H12V6.2Q9 7.8 6 6.4Q3 5.1 0 6.6Z'/%3E%3C/svg%3E") 0 0/10px 1em repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20' preserveAspectRatio='none'%3E%3Cpath d='M0 0H12V6.2Q9 7.8 6 6.4Q3 5.1 0 6.6Z'/%3E%3C/svg%3E") 0 0/10px 1em repeat;-webkit-mask-origin:content-box;mask-origin:content-box;
+  z-index:-1;-webkit-text-stroke:.08em #fff;paint-order:stroke;transform:translateY(-.1em);filter:drop-shadow(0 0 1px rgba(15,23,42,.45))}
+@media (prefers-color-scheme: dark){.snowy h1::after,.snowy .tab::after{filter:drop-shadow(0 1px 0 rgba(0,0,0,.85)) drop-shadow(0 0 1px rgba(0,0,0,.6))}}
+.snowy h1::after{-webkit-mask-size:10px 1.05em;mask-size:10px 1.05em}
+.snowy .tab::after{text-align:center;-webkit-mask-size:10px 1.2em;mask-size:10px 1.2em}
 .lights{display:none}
 .xmas .lights{display:flex;justify-content:space-between;align-items:flex-start;height:20px;margin:-14px 2px -6px;position:relative}
 .xmas .lights::before{content:"";position:absolute;left:0;right:0;top:3px;height:9px;border-top:1.5px solid var(--muted);border-radius:50%;opacity:.45}
@@ -517,7 +527,7 @@ td.total{font-size:1.3rem;font-weight:600}
         <h1>Üçlü Tahmin Ligi</h1>
         <p class="sub">Fenerbahçe, Galatasaray ve Beşiktaş: Lig ve Avrupa maçları</p>
       </div>
-      <button type="button" class="refresh snowbtn" id="snowBtn" hidden aria-pressed="true" aria-label="Kar yağışını kapat" title="Kar">❄</button>
+      <button type="button" class="refresh snowbtn" id="snowBtn" hidden aria-pressed="true" aria-label="Kar süslerini kapat" title="Kar süsleri">❄</button>
       <button type="button" class="refresh" id="refreshBtn" aria-label="Sayfayı yenile" title="Yenile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     </div>
     <div class="me" id="me" hidden></div>
@@ -2174,7 +2184,7 @@ td.total{font-size:1.3rem;font-weight:600}
   window.addEventListener("focus",wake);
   window.addEventListener("online",wake);
 
-  /* ---------- Yılbaşı teması: 15 Aralık - 10 Ocak arası. Kar, ❄ düğmesiyle kapatılır (cihazda hatırlanır). ---------- */
+  /* ---------- Yılbaşı teması: 15 Aralık - 10 Ocak arası. Kar süsleri ❄ düğmesiyle kapatılır (cihazda hatırlanır). ---------- */
   (function(){
     var d=new Date(),m=d.getMonth(),day=d.getDate();
     if(!((m===11&&day>=15)||(m===0&&day<=10)))return;
@@ -2182,35 +2192,11 @@ td.total{font-size:1.3rem;font-weight:600}
     var L=el("lights"),cols=["#ef4444","#facc15","#22c55e","#3b82f6","#f97316"],n=Math.max(10,Math.min(24,Math.round(innerWidth/34)));
     for(var i=0;i<n;i++){var b=document.createElement("i");b.style.setProperty("--c",cols[i%cols.length]);b.style.setProperty("--d",(i%4*0.4)+"s");L.appendChild(b)}
     var btn=el("snowBtn");btn.hidden=false;
-    var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var on=lsGet("tl_snow");on=on===null?!reduce:!!on;
-    var cv=null,ctx,W,H,flakes=[],raf=0,last=0;
-    function dark(){return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches}
-    function mk(any){var r=Math.random()*2.3+0.7;return {x:Math.random()*W,y:any?Math.random()*H:-6,r:r,vy:18+r*16+Math.random()*12,ph:Math.random()*6.283,sw:0.6+Math.random()*1.2,a:0.45+Math.random()*0.5}}
-    function size(){
-      var dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
-      cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+"px";cv.style.height=H+"px";ctx.setTransform(dpr,0,0,dpr,0,0);
-      var N=Math.round(Math.min(110,Math.max(35,W*H/9000)));while(flakes.length<N)flakes.push(mk(true));flakes.length=N;
-    }
-    function frame(t){
-      var dt=Math.min(0.05,last?(t-last)/1000:0.016);last=t;
-      ctx.clearRect(0,0,W,H);ctx.fillStyle=dark()?"#ffffff":"#9fb3cc";
-      for(var i=0;i<flakes.length;i++){
-        var f=flakes[i];f.y+=f.vy*dt;f.ph+=dt*f.sw;f.x+=Math.sin(f.ph)*12*dt;
-        if(f.y>H+6){flakes[i]=mk(false);continue}
-        if(f.x<-6)f.x=W+6;else if(f.x>W+6)f.x=-6;
-        ctx.globalAlpha=f.a;ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,6.283);ctx.fill();
-      }
-      ctx.globalAlpha=1;raf=requestAnimationFrame(frame);
-    }
-    function start(){
-      if(cv)return;cv=document.createElement("canvas");cv.id="snow";cv.setAttribute("aria-hidden","true");document.body.appendChild(cv);
-      ctx=cv.getContext("2d");flakes=[];size();last=0;raf=requestAnimationFrame(frame);
-    }
-    function stop(){if(!cv)return;cancelAnimationFrame(raf);cv.remove();cv=null}
-    function apply(){btn.setAttribute("aria-pressed",String(on));btn.setAttribute("aria-label",on?"Kar yağışını kapat":"Kar yağışını aç");if(on)start();else stop()}
+    /* Harflerin tepesindeki kar için yazının kopyası (data-snow) gerekiyor: başlık ve sekmeler sabit yazı. */
+    document.querySelectorAll("h1,.tab").forEach(function(e){e.setAttribute("data-snow",e.textContent.trim())});
+    var on=lsGet("tl_snow");on=on===null?true:!!on;
+    function apply(){document.body.classList.toggle("snowy",on);btn.setAttribute("aria-pressed",String(on));btn.setAttribute("aria-label",on?"Kar süslerini kapat":"Kar süslerini aç")}
     btn.addEventListener("click",function(){on=!on;lsSet("tl_snow",on?1:0);apply()});
-    window.addEventListener("resize",function(){if(cv)size()});
     apply();
   })();
   /* ---------- başlangıç ---------- */
