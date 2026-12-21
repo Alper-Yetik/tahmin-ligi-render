@@ -47,14 +47,19 @@ html{-webkit-text-size-adjust:100%}
 /* Kar süsleri (body.snowy): kartların üstünde kar birikintisi, başlık ve sekme harflerinin tepesinde kar. */
 .snowy .panel,.snowy .match,.snowy .xmasnote{position:relative}
 .snowy .panel::before,.snowy .match::before,.snowy .xmasnote::before{content:"";position:absolute;left:12px;right:12px;top:-7px;height:15px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 18' preserveAspectRatio='none'%3E%3Cpath fill='%23ffffff' d='M0 7Q6 1 14 4T30 3T46 5T62 2T78 5T94 3T110 4T120 6V11Q116 12 113 11Q111 17 108 12Q100 10 92 12Q88 13 85 11Q82 16 79 11Q70 13 60 11Q50 12 44 10Q41 15 38 10Q28 12 18 10Q12 9 8 11Q5 14 3 10L0 10Z'/%3E%3C/svg%3E") repeat-x 0 0/120px 15px;filter:drop-shadow(0 1px 1px rgba(15,23,42,.22));pointer-events:none;z-index:1}
-.snowy h1,.snowy .tab{position:relative;isolation:isolate}
+.snowy h1,.snowy .tab,.snowy .tn{position:relative;isolation:isolate}
+.snowy .tn{display:inline-block;line-height:1.15}
 .snowy .tab{line-height:1.2}
-.snowy h1::after,.snowy .tab::after{content:attr(data-snow);position:absolute;inset:0;padding:inherit;color:#fff;pointer-events:none;white-space:inherit;
+.snowy h1::after,.snowy .tab::after,.snowy .tn::after{content:attr(data-snow);content:attr(data-snow) / "";position:absolute;inset:0;padding:inherit;color:#fff;pointer-events:none;white-space:inherit;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20' preserveAspectRatio='none'%3E%3Cpath d='M0 0H12V6.2Q9 7.8 6 6.4Q3 5.1 0 6.6Z'/%3E%3C/svg%3E") 0 0/10px 1em repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20' preserveAspectRatio='none'%3E%3Cpath d='M0 0H12V6.2Q9 7.8 6 6.4Q3 5.1 0 6.6Z'/%3E%3C/svg%3E") 0 0/10px 1em repeat;-webkit-mask-origin:content-box;mask-origin:content-box;
   z-index:-1;-webkit-text-stroke:.08em #fff;paint-order:stroke;transform:translateY(-.1em);filter:drop-shadow(0 0 1px rgba(15,23,42,.45))}
-@media (prefers-color-scheme: dark){.snowy h1::after,.snowy .tab::after{filter:drop-shadow(0 1px 0 rgba(0,0,0,.85)) drop-shadow(0 0 1px rgba(0,0,0,.6))}}
+@media (prefers-color-scheme: dark){.snowy h1::after,.snowy .tab::after,.snowy .tn::after{filter:drop-shadow(0 1px 0 rgba(0,0,0,.85)) drop-shadow(0 0 1px rgba(0,0,0,.6))}}
 .snowy h1::after{-webkit-mask-size:10px 1.05em;mask-size:10px 1.05em}
 .snowy .tab::after{text-align:center;-webkit-mask-size:10px 1.2em;mask-size:10px 1.2em}
+.std td.tm .tn{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;line-height:1.15}
+@media (max-width:520px){.std td.tm .tn{max-width:118px}}
+@media (max-width:370px){.std th,.std td{padding:9px 2px}.std td.rank{padding-left:6px}.std .slogo{margin-right:4px}.std td.tm .tn{max-width:104px}}
+.snowy .tn::after{text-align:inherit;-webkit-mask-size:10px 1.15em;mask-size:10px 1.15em}
 .lights{display:none}
 .xmas .lights{display:flex;justify-content:space-between;align-items:flex-start;height:20px;margin:-14px 2px -6px;position:relative}
 .xmas .lights::before{content:"";position:absolute;left:0;right:0;top:3px;height:9px;border-top:1.5px solid var(--muted);border-radius:50%;opacity:.45}
@@ -666,10 +671,13 @@ td.total{font-size:1.3rem;font-weight:600}
   /* cards verilirse (boş metin de olabilir) takım adının üstüne kart satırı konur. */
   /* ESPN takım logosu (team_logos tablosu); yoksa boş döner ve renkli nokta / baş harfler kullanılır. */
   function logoUrl(n,px){var id=logos[String(n).trim().toLowerCase()];return id?"https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/"+id+".png&h="+px+"&w="+px:""}
+  /* Takım adı: yılbaşı kar süsü için kopyası data-snow'da (sadece body.snowy iken görünür). */
+  function snowName(n){return '<span class="tn" data-snow="'+esc(n)+'">'+esc(n)+'</span>'}
   function teamHtml(n,cls,cards){
     var k=teamKey(n), u=logoUrl(n,64);
     var mark=u?'<img class="tlogo" src="'+esc(u)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="dot '+k+'"></span>';
-    var inner='<div class="team '+(cls||"")+'">'+(cls==="away"?esc(n)+mark:mark+esc(n))+'</div>';
+    var tn=snowName(n);
+    var inner='<div class="team '+(cls||"")+'">'+(cls==="away"?tn+mark:mark+tn)+'</div>';
     if(cards===undefined)return inner;
     return '<div class="teamwrap '+(cls||"")+'"><div class="cards">'+cards+'</div>'+inner+'</div>';
   }
@@ -793,7 +801,7 @@ td.total{font-size:1.3rem;font-weight:600}
 
   function filterChips(){
     var h='<div class="chips teamchips"><button class="chip" data-filter="all" aria-pressed="'+(filter==="all")+'">Hepsi</button>';
-    TEAMS.forEach(function(t){var u=logoUrl(t.name,48);h+='<button class="chip" data-filter="'+t.key+'" aria-pressed="'+(filter===t.key)+'">'+(u?'<img class="clogo" src="'+esc(u)+'" alt="" onerror="this.remove()">':'<span class="dot '+t.key+'"></span>')+t.name+'</button>'});
+    TEAMS.forEach(function(t){var u=logoUrl(t.name,48);h+='<button class="chip" data-filter="'+t.key+'" aria-pressed="'+(filter===t.key)+'">'+(u?'<img class="clogo" src="'+esc(u)+'" alt="" onerror="this.remove()">':'<span class="dot '+t.key+'"></span>')+snowName(t.name)+'</button>'});
     return h+'</div>';
   }
   function rulesHtml(){
@@ -982,7 +990,7 @@ td.total{font-size:1.3rem;font-weight:600}
       var lu=/^\d{1,9}$/.test(r.i||"")?"https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/"+r.i+".png&h=48&w=48":logoUrl(r.t,48);
       if(c&&r.n&&!seen[r.n]){seen[r.n]=1;legend+='<span><i style="background:'+c+'"></i>'+esc(noteTr(r.n))+'</span>'}
       var gd=(+r.gd||0)>0?"+"+r.gd:String(+r.gd||0);
-      h+='<tr class="'+(k?"club":"")+(r.lv?" livert"+(r.lr==="w"?" lv-w":r.lr==="l"?" lv-l":""):"")+'"><td class="rank"'+(c?' style="box-shadow:inset 4px 0 0 '+c+'"':'')+'>'+(+r.r||"")+'</td><td class="l tm">'+(lu?'<img class="slogo" src="'+esc(lu)+'" alt="" loading="lazy" onerror="this.remove()">':k?'<span class="dot '+k+'"></span> ':'')+esc(r.t)+(r.lv?' <span class="lvs'+(r.lr==="w"?" lvs-w":r.lr==="d"?" lvs-d":"")+'"><i class="lvdot"></i>'+(r.lr==="w"?"▲ ":r.lr==="l"?"▼ ":r.lr==="d"?"- ":"")+'CANLI '+esc(r.lv)+'</span>':'')+'</td><td>'+(+r.o||0)+'</td><td>'+(+r.w||0)+'</td><td>'+(+r.d||0)+'</td><td>'+(+r.l||0)+'</td><td class="hm">'+(+r.gf||0)+'</td><td class="hm">'+(+r.ga||0)+'</td><td>'+gd+'</td><td class="sp">'+(+r.p||0)+'</td></tr>';
+      h+='<tr class="'+(k?"club":"")+(r.lv?" livert"+(r.lr==="w"?" lv-w":r.lr==="l"?" lv-l":""):"")+'"><td class="rank"'+(c?' style="box-shadow:inset 4px 0 0 '+c+'"':'')+'>'+(+r.r||"")+'</td><td class="l tm">'+(lu?'<img class="slogo" src="'+esc(lu)+'" alt="" loading="lazy" onerror="this.remove()">':k?'<span class="dot '+k+'"></span> ':'')+snowName(r.t)+(r.lv?' <span class="lvs'+(r.lr==="w"?" lvs-w":r.lr==="d"?" lvs-d":"")+'"><i class="lvdot"></i>'+(r.lr==="w"?"▲ ":r.lr==="l"?"▼ ":r.lr==="d"?"- ":"")+'CANLI '+esc(r.lv)+'</span>':'')+'</td><td>'+(+r.o||0)+'</td><td>'+(+r.w||0)+'</td><td>'+(+r.d||0)+'</td><td>'+(+r.l||0)+'</td><td class="hm">'+(+r.gf||0)+'</td><td class="hm">'+(+r.ga||0)+'</td><td>'+gd+'</td><td class="sp">'+(+r.p||0)+'</td></tr>';
     });
     h+='</tbody></table></div>';
     if(legend)h+='<div class="legend">'+legend+'</div>';
