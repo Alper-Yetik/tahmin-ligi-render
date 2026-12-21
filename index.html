@@ -43,6 +43,21 @@
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
+/* ---------- Yılbaşı teması (15 Aralık - 10 Ocak arası body.xmas) ---------- */
+#snow{position:fixed;inset:0;pointer-events:none;z-index:55}
+.lights{display:none}
+.xmas .lights{display:flex;justify-content:space-between;align-items:flex-start;height:20px;margin:-14px 2px -6px;position:relative}
+.xmas .lights::before{content:"";position:absolute;left:0;right:0;top:3px;height:9px;border-top:1.5px solid var(--muted);border-radius:50%;opacity:.45}
+.lights i{position:relative;top:7px;width:8px;height:12px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 8px 2px var(--c);animation:twinkle 1.6s ease-in-out infinite;animation-delay:var(--d)}
+.lights i::before{content:"";position:absolute;top:-3px;left:2px;width:4px;height:4px;border-radius:1px;background:var(--muted)}
+@keyframes twinkle{50%{opacity:.35;box-shadow:0 0 2px 0 var(--c)}}
+.xmas .logo{position:relative;overflow:visible}
+.xmas .logo::after{content:"";position:absolute;top:-15px;right:-12px;width:32px;height:28px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath d='M6 26 C10 12 18 4 30 6 C27 10 26 16 28 24 Z' fill='%23d62828'/%3E%3Crect x='3' y='23' width='28' height='8' rx='4' fill='%23ffffff'/%3E%3Ccircle cx='31' cy='7' r='4.5' fill='%23ffffff'/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(18deg);pointer-events:none}
+.xmasnote{display:none}
+.xmas .xmasnote{display:block;text-align:center;font-size:.9rem;font-weight:500;padding:9px 14px;border-radius:14px;background:linear-gradient(90deg,rgba(214,40,40,.14),rgba(22,163,74,.14));border:1px solid var(--line)}
+.snowbtn{font-size:1.05rem;line-height:1}
+.snowbtn[aria-pressed="false"]{opacity:.45}
+@media (prefers-reduced-motion:reduce){.lights i{animation:none}}
 /* Telefonda yakınlaştırma kapalı: çimdikle büyütme ve çift dokunma yok. iPhone 16 px'ten küçük yazı kutusuna odaklanınca sayfayı kendiliğinden büyütür, bu yüzden dokunmatik cihazlarda yazı kutuları en az 16 px. */
 html,body{touch-action:pan-x pan-y}
 body{
@@ -64,6 +79,8 @@ button{cursor:pointer}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 16px}
 .brand{display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 auto}
 /* Yenile: ana ekrandan açılan uygulamada tarayıcının yenile tuşu yok. */
+.snowbtn{margin-left:auto}
+.snowbtn:not([hidden])+.refresh{margin-left:0}
 .refresh{margin-left:auto;flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--muted);box-shadow:var(--shadow)}
 .refresh:hover{color:var(--ink)}
 .refresh svg{width:19px;height:19px}
@@ -492,6 +509,7 @@ td.total{font-size:1.3rem;font-weight:600}
 </head>
 <body>
 <div class="wrap" lang="tr">
+  <div class="lights" id="lights" aria-hidden="true"></div>
   <header class="top">
     <div class="brand">
       <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.2l3.6 2.6-1.4 4.2H9.8L8.4 9.8z"/><path d="M12 7.2V2.8M15.6 9.8l4.1-1.3M14.2 14l2.6 3.5M9.8 14l-2.6 3.5M8.4 9.8L4.3 8.5"/></svg></span>
@@ -499,10 +517,12 @@ td.total{font-size:1.3rem;font-weight:600}
         <h1>Üçlü Tahmin Ligi</h1>
         <p class="sub">Fenerbahçe, Galatasaray ve Beşiktaş: Lig ve Avrupa maçları</p>
       </div>
+      <button type="button" class="refresh snowbtn" id="snowBtn" hidden aria-pressed="true" aria-label="Kar yağışını kapat" title="Kar">❄</button>
       <button type="button" class="refresh" id="refreshBtn" aria-label="Sayfayı yenile" title="Yenile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     </div>
     <div class="me" id="me" hidden></div>
   </header>
+  <div class="xmasnote">🎄 Mutlu yıllar! 2027'de herkese bol tam skor 🎆</div>
 
   <form id="loginbox" class="panel" hidden>
     <div>
@@ -2154,6 +2174,45 @@ td.total{font-size:1.3rem;font-weight:600}
   window.addEventListener("focus",wake);
   window.addEventListener("online",wake);
 
+  /* ---------- Yılbaşı teması: 15 Aralık - 10 Ocak arası. Kar, ❄ düğmesiyle kapatılır (cihazda hatırlanır). ---------- */
+  (function(){
+    var d=new Date(),m=d.getMonth(),day=d.getDate();
+    if(!((m===11&&day>=15)||(m===0&&day<=10)))return;
+    document.body.classList.add("xmas");
+    var L=el("lights"),cols=["#ef4444","#facc15","#22c55e","#3b82f6","#f97316"],n=Math.max(10,Math.min(24,Math.round(innerWidth/34)));
+    for(var i=0;i<n;i++){var b=document.createElement("i");b.style.setProperty("--c",cols[i%cols.length]);b.style.setProperty("--d",(i%4*0.4)+"s");L.appendChild(b)}
+    var btn=el("snowBtn");btn.hidden=false;
+    var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var on=lsGet("tl_snow");on=on===null?!reduce:!!on;
+    var cv=null,ctx,W,H,flakes=[],raf=0,last=0;
+    function dark(){return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches}
+    function mk(any){var r=Math.random()*2.3+0.7;return {x:Math.random()*W,y:any?Math.random()*H:-6,r:r,vy:18+r*16+Math.random()*12,ph:Math.random()*6.283,sw:0.6+Math.random()*1.2,a:0.45+Math.random()*0.5}}
+    function size(){
+      var dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
+      cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+"px";cv.style.height=H+"px";ctx.setTransform(dpr,0,0,dpr,0,0);
+      var N=Math.round(Math.min(110,Math.max(35,W*H/9000)));while(flakes.length<N)flakes.push(mk(true));flakes.length=N;
+    }
+    function frame(t){
+      var dt=Math.min(0.05,last?(t-last)/1000:0.016);last=t;
+      ctx.clearRect(0,0,W,H);ctx.fillStyle=dark()?"#ffffff":"#9fb3cc";
+      for(var i=0;i<flakes.length;i++){
+        var f=flakes[i];f.y+=f.vy*dt;f.ph+=dt*f.sw;f.x+=Math.sin(f.ph)*12*dt;
+        if(f.y>H+6){flakes[i]=mk(false);continue}
+        if(f.x<-6)f.x=W+6;else if(f.x>W+6)f.x=-6;
+        ctx.globalAlpha=f.a;ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,6.283);ctx.fill();
+      }
+      ctx.globalAlpha=1;raf=requestAnimationFrame(frame);
+    }
+    function start(){
+      if(cv)return;cv=document.createElement("canvas");cv.id="snow";cv.setAttribute("aria-hidden","true");document.body.appendChild(cv);
+      ctx=cv.getContext("2d");flakes=[];size();last=0;raf=requestAnimationFrame(frame);
+    }
+    function stop(){if(!cv)return;cancelAnimationFrame(raf);cv.remove();cv=null}
+    function apply(){btn.setAttribute("aria-pressed",String(on));btn.setAttribute("aria-label",on?"Kar yağışını kapat":"Kar yağışını aç");if(on)start();else stop()}
+    btn.addEventListener("click",function(){on=!on;lsSet("tl_snow",on?1:0);apply()});
+    window.addEventListener("resize",function(){if(cv)size()});
+    apply();
+  })();
   /* ---------- başlangıç ---------- */
   var saved=lsGet("tl_auth");if(saved&&saved.id&&saved.nick&&saved.token)auth={id:saved.id,nick:saved.nick,token:saved.token};
   var sa=ssGet("tl_admin");if(sa)adminPass=sa;
