@@ -1129,6 +1129,42 @@ td.total{font-size:1.3rem;font-weight:600}
     var r=await adminCall("admin_reset_player",{p_id:id});
     if(r&&r.ok){newCode={nick:p?p.nick:"",code:r.code};await loadAdminPlayers();render()}
   }
+  /* Yönetici: oyuncu adına tahmin girme/düzeltme. Seçimler render'da kaybolmasın diye ap durumunda tutulur. */
+  var ap={m:"",u:"",h:"",a:"",msg:"",cls:"state"};
+  function apMatches(){
+    var now=Date.now();
+    return matches.filter(function(m){return !finished(m)||now-m.kickoff<7*864e5}).sort(function(x,y){return x.kickoff-y.kickoff});
+  }
+  function predPanel(){
+    var ms=apMatches(), now=Date.now();
+    if(!ap.m||!ms.some(function(m){return m.id===ap.m})){
+      /* Varsayılan: bitmemiş ilk maç (bugünkü maç), yoksa en son maç. */
+      var d=ms.find(function(m){return !finished(m)})||ms[ms.length-1];ap.m=d?d.id:"";
+    }
+    var h='<div class="panel"><h2 style="font-size:1.4rem">Oyuncu adına tahmin</h2>';
+    if(!adminPlayers)return h+'<span class="state">Yükleniyor…</span></div>';
+    if(!ms.length)return h+'<span class="state">Tahmin girilecek maç yok.</span></div>';
+    var cur=ap.m&&ap.u?predFor(ap.m,ap.u):null;
+    h+='<div class="fields">'+
+      '<label for="ap_m">Maç<select id="ap_m">'+ms.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===ap.m?' selected':'')+'>'+esc(fmtDate(m.kickoff)+" · "+m.home+" - "+m.away)+'</option>'}).join("")+'</select></label>'+
+      '<label for="ap_u">Oyuncu<select id="ap_u"><option value="">Seç…</option>'+adminPlayers.slice().sort(function(x,y){return x.nick.localeCompare(y.nick,"tr")}).map(function(p){var has=predFor(ap.m,p.id);return '<option value="'+esc(p.id)+'"'+(p.id===ap.u?' selected':'')+'>'+esc(p.nick)+(has?(has.h==null?" (tahmin var, gizli)":" ("+has.h+"-"+has.a+")"):" (tahmin yok)")+'</option>'}).join("")+'</select></label></div>'+
+      '<div class="adminrow"><input id="ap_h" type="number" min="0" max="30" inputmode="numeric" value="'+esc(ap.h)+'" aria-label="Ev sahibi gol"> <span>-</span> <input id="ap_a" type="number" min="0" max="30" inputmode="numeric" value="'+esc(ap.a)+'" aria-label="Deplasman gol">'+
+      '<button class="btn" data-action="savePredAdmin">Tahmini kaydet</button></div>'+
+      '<p class="'+ap.cls+'" id="ap_msg">'+(ap.msg?esc(ap.msg):(cur?(cur.h==null?"Bu oyuncunun gizli bir tahmini var":"Şu anki tahmini: "+cur.h+"-"+cur.a)+". Kaydedersen üzerine yazılır.":"Kapanış saatine bakılmaz; oyuncunun değiştirme hakkı etkilenmez."))+'</p></div>';
+    return h;
+  }
+  document.addEventListener("input",function(e){var t=e.target;if(!t||!t.id||t.id.indexOf("ap_")!==0)return;
+    if(t.id==="ap_h")ap.h=t.value;else if(t.id==="ap_a")ap.a=t.value;
+    else{if(t.id==="ap_m")ap.m=t.value;else ap.u=t.value;ap.msg="";if(ap.m&&ap.u){var c=predFor(ap.m,ap.u);ap.h=c&&c.h!=null?String(c.h):"";ap.a=c&&c.a!=null?String(c.a):""}render()}});
+  async function savePredAdmin(){
+    var h=parseInt(ap.h,10),a=parseInt(ap.a,10),p=(adminPlayers||[]).find(function(x){return x.id===ap.u}),m=matches.find(function(x){return x.id===ap.m});
+    if(!m||!p){ap.msg="Maçı ve oyuncuyu seç.";ap.cls="state warn";render();return}
+    if(isNaN(h)||isNaN(a)||h<0||a<0||h>30||a>30){ap.msg="Skoru gir (0-30).";ap.cls="state warn";render();return}
+    var r=await adminCall("admin_set_prediction",{p_match:m.id,p_player:p.id,p_h:h,p_a:a});
+    if(r&&r.ok){ap.msg=p.nick+" için "+m.home+" "+h+"-"+a+" "+m.away+" kaydedildi"+(r.had?" (önceki: "+r.prev_h+"-"+r.prev_a+").":".");ap.cls="state ok";await load();await loadAdminPlayers()}
+    else{ap.msg="Kaydedilemedi"+(r&&r.error?" ("+r.error+")":"")+".";ap.cls="state warn"}
+    render();
+  }
   function adminHtml(){
     var h='<div class="panel"><h2 style="font-size:1.4rem">Maç ekle</h2><div class="fields">'+
       '<label for="nm_home">Ev sahibi<input id="nm_home" list="teamlist" autocomplete="off" placeholder="Fenerbahçe"></label>'+
@@ -1137,7 +1173,7 @@ td.total{font-size:1.3rem;font-weight:600}
       '<label for="nm_time">Başlama saati (TSİ)<input id="nm_time" type="datetime-local"></label></div>'+
       '<datalist id="teamlist">'+TEAMS.map(function(t){return '<option value="'+t.name+'">'}).join("")+'</datalist>'+
       '<div class="foot"><span class="state" id="nm_msg"></span><button class="btn" data-action="addMatch">Maçı ekle</button></div></div>';
-    h+=playersPanel()+activityPanel();
+    h+=predPanel()+playersPanel()+activityPanel();
     h+='<h2 class="sec">Sonuç gir ve maçları yönet</h2>';
     if(!matches.length)return h+'<div class="empty">Henüz maç yok.</div>';
     return h+'<div class="list">'+matches.slice().sort(function(a,b){return a.kickoff-b.kickoff}).map(function(m){
@@ -2138,6 +2174,7 @@ td.total{font-size:1.3rem;font-weight:600}
     }
     else if(a==="addMatch")addMatch();
     else if(a==="saveResult")saveResult(m);
+    else if(a==="savePredAdmin")savePredAdmin();
     else if(a==="clearResult")clearResult(m);
     else if(a==="delMatch")delMatch(m);
   });
