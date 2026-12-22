@@ -60,6 +60,7 @@ html{-webkit-text-size-adjust:100%}
 @media (max-width:520px){.std td.tm .tn{max-width:118px}}
 @media (max-width:370px){.std th,.std td{padding:9px 2px}.std td.rank{padding-left:6px}.std .slogo{margin-right:4px}.std td.tm .tn{max-width:104px}}
 .snowy .tn::after{text-align:inherit;-webkit-mask-size:10px 1.15em;mask-size:10px 1.15em}
+.snowy .medal .tn::after,.snowy table.lb .total .tn::after{filter:drop-shadow(0 1px 0 rgba(0,0,0,.45))}
 .lights{display:none}
 .xmas .lights{display:flex;justify-content:space-between;align-items:flex-start;height:20px;margin:-14px 2px -6px;position:relative}
 .xmas .lights::before{content:"";position:absolute;left:0;right:0;top:3px;height:9px;border-top:1.5px solid var(--muted);border-radius:50%;opacity:.45}
@@ -1018,7 +1019,7 @@ td.total{font-size:1.3rem;font-weight:600}
     var h='<div class="tablebox"><table class="lb"><thead><tr><th>#</th><th>Oyuncu</th><th>Tam<span class="xs"> skor</span></th><th>Maç</th><th>FB</th><th>GS</th><th>BJK</th><th>Puan</th></tr></thead><tbody>';
     rows.forEach(function(r,i){
       var me=auth&&r.id===auth.id;
-      h+='<tr class="'+(me?"mine":"")+'"><td class="rank">'+(i<3&&r.pts>0?'<span class="medal m'+(i+1)+'">'+(i+1)+'</span>':(i+1))+'</td><td>'+esc(nameOf(r.id))+(me?' <span class="state">(sen)</span>':'')+'</td><td>'+r.exact+'</td><td>'+r.played+'</td><td>'+r.fb+'</td><td>'+r.gs+'</td><td>'+r.bjk+'</td><td class="total">'+r.pts+'</td></tr>';
+      h+='<tr class="'+(me?"mine":"")+'"><td class="rank">'+(i<3&&r.pts>0?'<span class="medal m'+(i+1)+'">'+snowName(String(i+1))+'</span>':snowName(String(i+1)))+'</td><td>'+snowName(nameOf(r.id))+(me?' <span class="state">(sen)</span>':'')+'</td><td>'+snowName(String(r.exact))+'</td><td>'+snowName(String(r.played))+'</td><td>'+snowName(String(r.fb))+'</td><td>'+snowName(String(r.gs))+'</td><td>'+snowName(String(r.bjk))+'</td><td class="total">'+snowName(String(r.pts))+'</td></tr>';
     });
     var note=liveCount?'<p class="state live"><span class="livebadge">● CANLI</span> '+liveCount+' maç sürüyor. Puanlar şimdiki skora göre hesaplanıyor, maç bitince kesinleşir.</p>':'';
     return note+h+'</tbody></table></div><p class="state">Bitmiş maç sayısı: '+doneCount+(liveCount?' · Canlı: '+liveCount:'')+'</p>'+rulesHtml();
@@ -2192,10 +2193,10 @@ td.total{font-size:1.3rem;font-weight:600}
   window.addEventListener("focus",wake);
   window.addEventListener("online",wake);
 
-  /* ---------- Yılbaşı teması: 15 Aralık - 10 Ocak arası. Kar süsleri ❄ düğmesiyle kapatılır (cihazda hatırlanır). ---------- */
+  /* ---------- Yılbaşı teması: 15 Aralık - 2 Ocak arası. Kar süsleri ❄ düğmesiyle kapatılır (cihazda hatırlanır). ---------- */
   (function(){
     var d=new Date(),m=d.getMonth(),day=d.getDate();
-    if(!((m===11&&day>=15)||(m===0&&day<=10)))return;
+    if(!((m===11&&day>=15)||(m===0&&day<=2)))return;
     document.body.classList.add("xmas");
     var L=el("lights"),cols=["#ef4444","#facc15","#22c55e","#3b82f6","#f97316"],n=Math.max(10,Math.min(24,Math.round(innerWidth/34)));
     for(var i=0;i<n;i++){var b=document.createElement("i");b.style.setProperty("--c",cols[i%cols.length]);b.style.setProperty("--d",(i%4*0.4)+"s");L.appendChild(b)}
