@@ -156,6 +156,10 @@ a.link{display:inline}
 .cards:empty{display:none}
 .subtabs{display:flex;gap:8px;margin:16px 0 14px}
 .eurochips{margin-bottom:14px}
+.eurochips .clogo{width:18px;height:18px}
+.eurochips .el-d,.eurochips .chip[aria-pressed="true"] .el-l{display:none}
+.eurochips .chip[aria-pressed="true"] .el-d{display:inline}
+@media (prefers-color-scheme: dark){.eurochips .el-l{display:none}.eurochips .el-d{display:inline}.eurochips .chip[aria-pressed="true"] .el-l{display:inline}.eurochips .chip[aria-pressed="true"] .el-d{display:none}.eurochips .clogo{filter:none}}
 .subtab{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 14px;font-family:var(--display);font-size:1.05rem;font-weight:500;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .subtab:hover{color:var(--ink)}
 .subtab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -515,6 +519,7 @@ td.total{font-size:1.3rem;font-weight:600}
   .teamchips .chip{flex:1 1 auto;justify-content:center;padding:6px 6px;font-size:.74rem;letter-spacing:-.01em;gap:4px;min-width:0;white-space:nowrap}
   .teamchips .dot{width:7px;height:7px}
   .teamchips .clogo{width:14px;height:14px}
+  .eurochips .clogo{width:17px;height:17px}
   .eurochips .chip svg{width:13px;height:13px;flex:none}
   /* Telefonda logo adın üstünde: uzun adlar (Galatasaray) tahmin kutularının altına girmesin. */
   .board .team{flex-direction:column;align-items:flex-start;gap:4px}
@@ -955,6 +960,12 @@ td.total{font-size:1.3rem;font-weight:600}
     uel:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4"/></svg>',
     uecl:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l8-8"/></svg>'
   };
+  /* Kupa logoları (ESPN). Çip zemini koyuysa (açık temada seçili, koyu temada seçili olmayan) koyu zemin sürümü gösterilir. Yüklenemezse eski simgeye döner. */
+  var EURO_ESPN={ucl:2,uel:2310,uecl:20296};
+  function euroLogo(k){
+    var u=function(d){return "https://a.espncdn.com/combiner/i?img=/i/leaguelogos/soccer/"+d+"/"+EURO_ESPN[k]+".png&h=48&w=48"};
+    return '<img class="clogo el-l" src="'+u("500")+'" alt="" onerror="this.outerHTML=EURO_ICO.'+k+'"><img class="clogo el-d" src="'+u("500-dark")+'" alt="" onerror="this.remove()">';
+  }
   function noteTr(n){
     var t=String(n),l=t.toLowerCase();
     if(NOTE_TR[t])return NOTE_TR[t];
@@ -977,7 +988,7 @@ td.total{font-size:1.3rem;font-weight:600}
   function standingsHtml(){
     var names={super:"Süper Lig",ucl:"Şampiyonlar Ligi",uel:"Avrupa Ligi",uecl:"Konferans Ligi"};
     var key=tab==="super"?"super":euro, h="";
-    if(tab==="euro")h+='<div class="chips teamchips eurochips">'+["ucl","uel","uecl"].map(function(k){return '<button class="chip" data-euro="'+k+'" aria-pressed="'+(euro===k)+'">'+EURO_ICO[k]+names[k]+'</button>'}).join("")+'</div>';
+    if(tab==="euro")h+='<div class="chips teamchips eurochips">'+["ucl","uel","uecl"].map(function(k){return '<button class="chip" data-euro="'+k+'" aria-pressed="'+(euro===k)+'">'+euroLogo(k)+snowName(names[k])+'</button>'}).join("")+'</div>';
     var compName=names[key], lm=matches.filter(function(m){return m.comp===compName&&isLive(m)});
     if(lm.length)h+='<div class="livebar">'+lm.map(function(m){return '<div class="liverow"><span class="livebadge">● '+liveLabel(m)+'</span> <b>'+esc(m.home)+' '+m.lh+' - '+m.la+' '+esc(m.away)+'</b> <span class="livemin">'+esc(liveMinute(m))+'</span>'+(m.lst==="live"&&m.ladd>0?' <span class="liveadd">Uzatma: '+m.ladd+' dk</span>':'')+'</div>'}).join("")+'</div>';
     var s=stand[key], rows=s&&Array.isArray(s.data)?s.data:[];
